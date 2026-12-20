@@ -38,6 +38,7 @@ export const PLUGIN_PERMISSIONS = [
   "ui:notices",
   "ui:panels",
   "ui:embeds",
+  "ui:workbench",
 ] as const;
 
 export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];

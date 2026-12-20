@@ -33,7 +33,6 @@ import { MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
 import { MemoTitleInput } from "@/components/MemoTitleInput";
 import { TableFormDialog } from "@/components/dialogs/TableFormDialog";
 import { TableColumnOrder } from "./TableColumnOrder";
-import { TableSearchPattern } from "./TableMatch";
 import { TableViewControls } from "@/components/TableViewControls";
 import { TableLayout } from "@/components/TableLayout";
 import { TableGalleryView } from "@/components/TableGalleryView";
@@ -69,7 +68,6 @@ type TableEditorPaneProps = {
   memo: MemoDetail;
   notebooks: Notebook[];
   repository: EdgeEverRepository;
-  searchFocusToken: number;
   readOnly: boolean;
   onBackToList: () => void;
   onOpenPage?: (tableId: string, recordId: string) => Promise<void>;
@@ -88,7 +86,6 @@ export const TableEditorPane = ({
   memo,
   notebooks,
   repository,
-  searchFocusToken,
   readOnly: locked,
   onBackToList,
   onOpenPage,
@@ -194,7 +191,6 @@ export const TableEditorPane = ({
     activeView,
     searchQuery,
     setSearchQuery,
-    highlight,
     visibleRecords,
     selectView,
     commitDefinition,
@@ -213,9 +209,6 @@ export const TableEditorPane = ({
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (searchQuery && scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [searchQuery]);
   const [filterField, setFilterField] = useState<TableField>();
   const [inserting, setInserting] = useState(false);
   const [insert, setInsert] = useState<{ id: string; after: boolean }>();
@@ -555,7 +548,6 @@ export const TableEditorPane = ({
           readOnly={readOnly}
           onAddRecord={addRecordAndOpenDetail}
           recordLimitReached={recordLimitReached}
-          searchFocusToken={searchFocusToken}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           onGroupBy={columnActions.updateGroupBy}
@@ -735,8 +727,7 @@ export const TableEditorPane = ({
             commit={next => commitDefinition(withActivity(next, true), activeView.id)}
           />
         )}
-        <TableSearchPattern.Provider value={highlight}>
-        <div data-table-workspace="" ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
           {activeView.layout?.type === "board" || activeView.layout?.type === "calendar" ? (
             <TableLayout
               onActivity={setActivityRow}
@@ -906,7 +897,6 @@ export const TableEditorPane = ({
             <p className="px-4 py-8 text-sm text-slate-500">{filtered ? t("structuredTable.noMatches") : t("structuredTable.empty")}</p>
           ) : null}
         </div>
-        </TableSearchPattern.Provider>
         {assistantLauncher}
       </div>
       {assistantSidebar}

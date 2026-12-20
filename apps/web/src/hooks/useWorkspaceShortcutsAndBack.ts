@@ -351,7 +351,12 @@ export function useWorkspaceShortcutsAndBack({
       return true;
     }
 
-    if (rightView === "assets" || rightView === "plugin-panel") {
+    if (rightView === "assets") {
+      handleCloseAssets();
+      return true;
+    }
+
+    if (rightView === "workbench") {
       handleCloseAssets();
       return true;
     }
@@ -517,8 +522,7 @@ export function useWorkspaceShortcutsAndBack({
         return;
       }
 
-      if ((action === "focusSearch" || action === "focusReplace") && isTextEntryTarget(event.target) && !isEditorTextTarget
-        && !(action === "focusSearch" && targetElement?.closest("[data-table-workspace]"))) {
+      if ((action === "focusSearch" || action === "focusReplace") && isTextEntryTarget(event.target) && !isEditorTextTarget) {
         return;
       }
 

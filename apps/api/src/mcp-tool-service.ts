@@ -106,9 +106,7 @@ export type McpToolDependencies = {
     workspaceId: string,
     memoId: string,
   ) => Promise<MemoRevisionSourceRow | null>;
-  getSharedMemoWriteState: typeof import("./memo-service").getSharedMemoWriteState;
   getTableMemoSource: typeof import("./memo-service").getTableMemoSource;
-  readPageRow: typeof import("./memo-service").readPageRow;
   getMemosForBulkAction: (
     database: DatabaseAdapter,
     workspaceId: string,
@@ -257,8 +255,6 @@ export const callMcpTool = async (
     return callTableMcpTool(c, auth, name, args, {
       notebookAccess,
       assertMemoAccess,
-      includeAllMemoFormats,
-      projectMcpMemo,
       dependencies,
     });
   }

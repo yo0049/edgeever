@@ -7,7 +7,6 @@ import { parseByteRange, rangeNotSatisfiable } from "./byte-range";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { sha256 } from "./hash-utils";
 import { resolveObjectStorage } from "./object-storage";
-import { resolvePublicRequestOrigin } from "./request-origin";
 import {
   createResourceBlobResponse,
   getResourceRow,
@@ -159,7 +158,7 @@ export const createResourceDownloadUrl = async (
     expiresAt,
   });
 
-  const downloadUrl = `${resolvePublicRequestOrigin(context)}${RESOURCE_DOWNLOAD_PATH}`;
+  const downloadUrl = `${new URL(context.req.url).origin}${RESOURCE_DOWNLOAD_PATH}`;
   return {
     downloadUrl,
     method: "GET" as const,

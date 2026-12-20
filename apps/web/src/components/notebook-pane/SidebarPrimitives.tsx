@@ -9,7 +9,6 @@ import {
   ChevronsRight,
   Compass,
   Inbox,
-  LayoutGrid,
   ListTodo,
   Network,
   Puzzle,
@@ -25,8 +24,6 @@ export const NOTEBOOK_SIDEBAR_ID = "edgeever-notebook-sidebar";
 
 export const renderPluginSidebarIcon = (icon: PluginSidebarIcon): ReactNode => {
   switch (icon) {
-    case "layout-grid":
-      return <LayoutGrid className="h-4 w-4" />;
     case "list-todo":
       return <ListTodo className="h-4 w-4" />;
     case "calendar":

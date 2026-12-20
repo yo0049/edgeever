@@ -20,6 +20,12 @@ import type { PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
 import { assertPluginMarkdownNote, structuredApiError } from "./structured-note-api";
 import type { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
 import {
+  normalizePluginOpenTag,
+  resolvePluginOpenNotebookId,
+  type PluginWorkbenchAdapter,
+  type WorkbenchWidgetRegistry,
+} from "./workbench-widgets";
+import {
   EVENT_PERMISSIONS,
   MAX_EDITOR_ACTIONS_PER_PLUGIN,
   MAX_SIDEBAR_ITEMS_PER_PLUGIN,
@@ -27,16 +33,13 @@ import {
   applyPluginMarkdownEdits,
   assertPermission,
   normalizeEditorActionIcon,
-  normalizePanelPresentation,
   normalizePanelState,
-  normalizePluginOpenTag,
   normalizeSidebarBadge,
   normalizeSidebarBadgeTone,
   normalizeSidebarIcon,
   normalizeSidebarLabel,
   readStorageItem,
   removeStorageItem,
-  resolvePluginOpenNotebookId,
   writeStorageItem,
 } from "./plugin-host-helpers";
 import type {
@@ -63,6 +66,7 @@ export interface PluginRuntimeContextDeps {
   getEditorAdapter: () => PluginEditorAdapter | null;
   getNavigationAdapter: () => PluginNavigationAdapter | null;
   getPanelAdapter: () => PluginPanelAdapter | null;
+  getWorkbenchAdapter: () => PluginWorkbenchAdapter | null;
   getNotificationAdapter: () => PluginNotificationAdapter | null;
   getThemeState: () => PluginThemeState;
   getSettingValue: (extensionId: string, key: string, revealSecret: boolean) => Promise<PluginSettingValue | null>;
@@ -75,6 +79,7 @@ export interface PluginRuntimeContextDeps {
   sidebarItems: Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>;
   editorActions: Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>;
   inlineFieldActions: Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>;
+  workbenchWidgets: WorkbenchWidgetRegistry;
   windowMaterialRegistry: PluginWindowMaterialRegistry;
   eventListeners: Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>;
   refreshSnapshot: () => void;
@@ -99,6 +104,7 @@ export const createPluginRuntimeContext = (
     getEditorAdapter,
     getNavigationAdapter,
     getPanelAdapter,
+    getWorkbenchAdapter,
     getNotificationAdapter,
     getThemeState,
     getSettingValue,
@@ -111,6 +117,7 @@ export const createPluginRuntimeContext = (
     sidebarItems,
     editorActions,
     inlineFieldActions,
+    workbenchWidgets,
     windowMaterialRegistry,
     eventListeners,
     refreshSnapshot,
@@ -485,7 +492,6 @@ export const createPluginRuntimeContext = (
             icon: normalizeSidebarIcon(item.icon),
             badge: normalizeSidebarBadge(item.badge),
             badgeTone: normalizeSidebarBadgeTone(item.badgeTone),
-            active: item.active === true,
             onClick: item.onClick,
           };
           sidebarItems.set(key, entry);
@@ -529,13 +535,6 @@ export const createPluginRuntimeContext = (
                 const nextTone = normalizeSidebarBadgeTone(patch.badgeTone);
                 if (nextTone !== current.badgeTone) {
                   current.badgeTone = nextTone;
-                  changed = true;
-                }
-              }
-              if (patch.active !== undefined) {
-                const nextActive = patch.active === true;
-                if (nextActive !== current.active) {
-                  current.active = nextActive;
                   changed = true;
                 }
               }
@@ -613,7 +612,7 @@ export const createPluginRuntimeContext = (
           if (panels.has(key)) throw new Error(`Plugin panel already exists: ${panel.id}`);
           panels.set(key, {
             ...panel,
-            presentation: normalizePanelPresentation(panel.presentation),
+            presentation: panel.presentation === "fullscreen" ? "fullscreen" : "dialog",
             pluginId: manifest.id,
           });
           refreshSnapshot();
@@ -632,6 +631,20 @@ export const createPluginRuntimeContext = (
           await panelAdapter.openPanel(manifest.id, panelId, {
             state: normalizePanelState(options?.state),
           });
+        },
+      },
+      workbench: {
+        registerWidget: (widget) => {
+          assertPermission(manifest, "ui:workbench");
+          const dispose = workbenchWidgets.register(manifest.id, widget, refreshSnapshot);
+          disposers.push(dispose);
+          return dispose;
+        },
+        open: async () => {
+          assertPermission(manifest, "ui:workbench");
+          const workbenchAdapter = getWorkbenchAdapter();
+          if (!workbenchAdapter) throw new Error("Workbench presentation is unavailable in this host.");
+          await workbenchAdapter.openWorkbench();
         },
       },
     },

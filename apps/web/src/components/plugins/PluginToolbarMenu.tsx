@@ -182,26 +182,16 @@ export const PluginToolbarMenu = ({
     if (activePanelId && activePanelPluginId && !activePanelRegistered) setActivePanel(null);
   }, [activePanelId, activePanelPluginId, activePanelRegistered]);
 
-  const openPanel = async (action: RegisteredPluginAction) => {
+  const openPanel = (action: RegisteredPluginAction) => {
     const panel = snapshot.panels.find((item) => item.pluginId === action.pluginId && item.id === action.id);
     if (!panel) return;
-    if (panel.presentation === "workspace") {
-      setError(null);
-      try {
-        await host.openPanel(panel.pluginId, panel.id);
-        setOpen(false);
-      } catch (openError) {
-        setError(openError instanceof Error ? openError.message : String(openError));
-      }
-      return;
-    }
     setOpen(false);
     setActivePanel(panel);
   };
 
   const runAction = async (action: RegisteredPluginAction) => {
     if (action.type === "panel") {
-      await openPanel(action);
+      openPanel(action);
       return;
     }
     const key = actionKey(action);

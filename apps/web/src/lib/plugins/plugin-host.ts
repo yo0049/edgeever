@@ -16,9 +16,16 @@ import {
   type PluginPanelOpenOptions,
   type PluginSettingValue,
   type PluginThemeState,
+  type PluginWorkbenchWidgetRenderContext,
   type ThemeManifest,
 } from "@edgeever/plugin-api";
 import { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
+import {
+  WorkbenchWidgetRegistry,
+  type PluginWorkbenchAdapter,
+  type RegisteredPluginWorkbenchWidget,
+  type WorkbenchWidgetMountOptions,
+} from "./workbench-widgets";
 import { applyExtensionThemeToRoot, themeStatesEqual } from "./theme-runtime";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { WebPluginSecretStore, type PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
@@ -100,12 +107,14 @@ export type {
   PluginPanelAdapter,
   PluginPanelChromeAdapter,
   PluginScheduleAdapter,
+  PluginWorkbenchAdapter,
   RegisteredPluginAction,
   RegisteredPluginCommand,
   RegisteredPluginEditorAction,
   RegisteredPluginEmbed,
   RegisteredPluginPanel,
   RegisteredPluginSidebarItem,
+  RegisteredPluginWorkbenchWidget,
 };
 
 export class EdgeEverPluginHost {
@@ -132,7 +141,9 @@ export class EdgeEverPluginHost {
   private readonly sidebarItems = new Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>();
   private readonly editorActions = new Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>();
   private readonly inlineFieldActions = new Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>();
+  private readonly workbenchWidgets = new WorkbenchWidgetRegistry();
   private readonly windowMaterialRegistry: PluginWindowMaterialRegistry;
+  private readonly hostEventListeners = new Set<(event: keyof PluginEventMap) => void>();
   private readonly eventListeners = new Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>();
   private extensions = readInstalledExtensions();
   private activeThemeId = readStorageItem(ACTIVE_THEME_STORAGE_KEY);
@@ -151,12 +162,14 @@ export class EdgeEverPluginHost {
     sidebarItems: [],
     editorActions: [],
     inlineFieldActionKeys: [],
+    workbenchWidgets: [],
     activeThemeId: null,
     themeState: { appearance: "light", activeThemeId: null, applied: false, tokens: {} },
   };
   private editorAdapter: PluginEditorAdapter | null = null;
   private navigationAdapter: PluginNavigationAdapter | null = null;
   private panelAdapter: PluginPanelAdapter | null = null;
+  private workbenchAdapter: PluginWorkbenchAdapter | null = null;
   private notificationAdapter: PluginNotificationAdapter | null = null;
   private themeObserver: MutationObserver | null = null;
   private themeSyncListening = false;
@@ -235,6 +248,16 @@ export class EdgeEverPluginHost {
     return () => {
       if (this.panelAdapter === adapter) this.panelAdapter = null;
     };
+  }
+
+  setWorkbenchAdapter(adapter: PluginWorkbenchAdapter | null) {
+    this.workbenchAdapter = adapter;
+    return () => { if (this.workbenchAdapter === adapter) this.workbenchAdapter = null; };
+  }
+
+  subscribePluginEvents(listener: (event: keyof PluginEventMap) => void) {
+    this.hostEventListeners.add(listener);
+    return () => { this.hostEventListeners.delete(listener); };
   }
 
   setNotificationAdapter(adapter: PluginNotificationAdapter | null) {
@@ -627,14 +650,6 @@ export class EdgeEverPluginHost {
     return false;
   }
 
-  async openPanel(pluginId: string, panelId: string, options?: PluginPanelOpenOptions) {
-    if (!this.panels.has(`${pluginId}:${panelId}`)) throw new Error("Plugin panel is not registered.");
-    if (!this.panelAdapter) throw new Error("Plugin panel presentation is unavailable in this host.");
-    await this.panelAdapter.openPanel(pluginId, panelId, {
-      state: normalizePanelState(options?.state),
-    });
-  }
-
   async mountPanel(
     pluginId: string,
     panelId: string,
@@ -668,6 +683,18 @@ export class EdgeEverPluginHost {
     const panel = this.panels.get(`${pluginId}:${panelId}`);
     if (!panel) return true;
     return panel.beforeClose ? panel.beforeClose() : true;
+  }
+
+  renderWorkbenchWidget(pluginId: string, widgetId: string, context: PluginWorkbenchWidgetRenderContext) {
+    return this.workbenchWidgets.render(pluginId, widgetId, context);
+  }
+
+  runWorkbenchWidgetAction(pluginId: string, widgetId: string, actionId: string, itemId?: string) {
+    return this.workbenchWidgets.runAction(pluginId, widgetId, actionId, itemId);
+  }
+
+  mountWorkbenchWidget(pluginId: string, widgetId: string, container: HTMLElement, options: WorkbenchWidgetMountOptions) {
+    return this.workbenchWidgets.mount(pluginId, widgetId, container, options);
   }
 
   async mountEmbed(pluginId: string, type: string, container: HTMLElement, embed: PluginEmbedInstance) {
@@ -802,6 +829,7 @@ export class EdgeEverPluginHost {
         if (key.startsWith(`${pluginId}:`)) map.delete(key);
       }
     }
+    this.workbenchWidgets.disposeForPlugin(pluginId);
     this.notificationAdapter?.dismissForPlugin?.(pluginId);
     await this.windowMaterialRegistry.clearForPlugin(pluginId, this.currentThemeState.appearance);
     for (const mountedMap of [this.mountedPanels, this.mountedEmbeds]) {
@@ -850,6 +878,7 @@ export class EdgeEverPluginHost {
         getEditorAdapter: () => this.editorAdapter,
         getNavigationAdapter: () => this.navigationAdapter,
         getPanelAdapter: () => this.panelAdapter,
+        getWorkbenchAdapter: () => this.workbenchAdapter,
         getNotificationAdapter: () => this.notificationAdapter,
         getThemeState: () => this.getThemeState(),
         getSettingValue: (extensionId, key, revealSecret) => this.getSettingValue(extensionId, key, revealSecret),
@@ -862,6 +891,7 @@ export class EdgeEverPluginHost {
         sidebarItems: this.sidebarItems,
         editorActions: this.editorActions,
         inlineFieldActions: this.inlineFieldActions,
+        workbenchWidgets: this.workbenchWidgets,
         windowMaterialRegistry: this.windowMaterialRegistry,
         eventListeners: this.eventListeners,
         refreshSnapshot: () => this.refreshSnapshot(),
@@ -870,6 +900,11 @@ export class EdgeEverPluginHost {
   }
 
   private emit<K extends keyof PluginEventMap>(event: K, payload: PluginEventMap[K], targetPluginId?: string) {
+    if (!targetPluginId) {
+      for (const listener of this.hostEventListeners) {
+        try { listener(event); } catch { /* ignore */ }
+      }
+    }
     for (const entry of this.eventListeners.get(event) ?? []) {
       if (targetPluginId && entry.pluginId !== targetPluginId) continue;
       try {
@@ -955,6 +990,7 @@ export class EdgeEverPluginHost {
       sidebarItems: this.sidebarItems,
       editorActions: this.editorActions,
       inlineFieldActions: this.inlineFieldActions,
+      workbenchWidgets: this.workbenchWidgets.listSnapshot(),
       activeThemeId: this.activeThemeId,
       themeState: this.getThemeState(),
     });

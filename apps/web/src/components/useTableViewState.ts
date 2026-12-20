@@ -15,8 +15,6 @@ import {
   type TableDocument,
   type TableViewExtendedLayoutType,
 } from "@edgeever/shared";
-import { useTablePinyin } from "@/lib/use-table-pinyin";
-import { tableSearchPattern } from "./TableMatch";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 
 const viewSelectionKey = (id: string) => `edgeever.table-view.v1:${id}`;
@@ -47,12 +45,12 @@ export function useTableViewState({
   const [selectedViewId, setSelectedViewId] = useState<string | null>(() => requestedViewId ?? readTableViewSelection(memoId));
   const [searchQuery, setSearchQuery] = useState("");
 
-  const views = useMemo(() => document ? getTableViews(document) : [], [document]);
-  const activeView = views.find((view) => view.id === selectedViewId) ?? views[0];
-
   useEffect(() => {
     setSearchQuery("");
-  }, [memoId, readOnly, activeView?.id]);
+  }, [memoId, readOnly]);
+
+  const views = useMemo(() => document ? getTableViews(document) : [], [document]);
+  const activeView = views.find((view) => view.id === selectedViewId) ?? views[0];
 
   const [weekRevision, refreshWeek] = useState(0);
   const relativeWeek = activeView?.filters.some((filter) => filter.operator === "thisWeek") ?? false;
@@ -77,17 +75,12 @@ export function useTableViewState({
     return () => window.clearTimeout(timer);
   }, [dayRevision, usesToday]);
 
-  const viewed = useMemo(() => {
+  const visibleRecords = useMemo(() => {
     if (!document || !activeView) return [];
     const records = document.computed ? document.records.map(row => tableDisplayRecord(document, row)) : document.records;
-    return applyTableView(document, records, activeView);
-  }, [activeView, dayRevision, document, weekRevision]);
-
-  const matches = useTablePinyin(searchQuery, viewed, document?.fields);
-  const highlight = useMemo(() => ({ pattern: tableSearchPattern(searchQuery), matches }), [searchQuery, matches]);
-  const visibleRecords = useMemo(() => document && searchQuery.trim()
-    ? filterTableRecordsBySearch(document.fields, viewed, searchQuery, matches)
-    : viewed, [document, viewed, searchQuery, matches]);
+    const viewed = applyTableView(document, records, activeView);
+    return searchQuery.trim() ? filterTableRecordsBySearch(document.fields, viewed, searchQuery) : viewed;
+  }, [activeView, dayRevision, document, searchQuery, weekRevision]);
 
   const previousRequestedViewIdRef = useRef<string | null | undefined>(requestedViewId);
   useEffect(() => {
@@ -174,7 +167,6 @@ export function useTableViewState({
     activeView,
     searchQuery,
     setSearchQuery,
-    highlight,
     visibleRecords,
     selectView,
     commitDefinition,

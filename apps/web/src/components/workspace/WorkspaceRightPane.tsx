@@ -41,11 +41,13 @@ import { paneEnterMotion } from "@/lib/motion";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn } from "@/lib/utils";
 import { WorkspaceEditorSurface } from "./WorkspaceEditorSurface";
+import { useWorkbenchPreferences } from "@/lib/workbench/workbench-preferences";
+
+const WorkbenchPane = lazyWithRetry(() =>
+  import("@/components/workbench/WorkbenchPane").then((module) => ({ default: module.WorkbenchPane })),
+);
 
 const AssetsPane = lazyWithRetry(() => import("@/components/AssetsPane").then((module) => ({ default: module.AssetsPane })));
-const PluginWorkspacePane = lazyWithRetry(() =>
-  import("@/components/plugins/PluginWorkspacePane").then((module) => ({ default: module.PluginWorkspacePane })),
-);
 const SettingsPane = lazyWithRetry(() => import("@/components/SettingsPane").then((module) => ({ default: module.SettingsPane })));
 const PluginMarketplacePane = lazyWithRetry(() => import("@/components/PluginMarketplacePane").then((module) => ({ default: module.PluginMarketplacePane })));
 const EvernoteImportGuidePane = lazyWithRetry(() =>
@@ -127,6 +129,7 @@ type WorkspaceRightPaneProps = {
   clearPendingCreatedMemo: () => void;
   onMobileDefaultEditConsumed: () => void;
   onRegisterPendingEditorSave: (save: (() => Promise<boolean>) | null) => void;
+  workbench?: ReturnType<typeof useWorkbenchPreferences>;
 };
 
 export const WorkspaceRightPane = ({
@@ -192,8 +195,11 @@ export const WorkspaceRightPane = ({
   clearPendingCreatedMemo,
   onMobileDefaultEditConsumed,
   onRegisterPendingEditorSave,
+  workbench,
 }: WorkspaceRightPaneProps) => {
   const { t } = useTranslation();
+  const fallbackWorkbench = useWorkbenchPreferences(localDataScope);
+  const activeWorkbench = workbench ?? fallbackWorkbench;
 
   const memoSelectionActionBar = memoSelectionModeActive ? (
     <MemoSelectionActionBar
@@ -270,8 +276,8 @@ export const WorkspaceRightPane = ({
           ? t("aiPrompts.title")
         : rightView === "execution-center"
           ? t("executionHistory.centerTitle")
-        : rightView === "plugin-panel"
-          ? plugin.activeWorkspacePluginPanel?.panel.title ?? t("plugins.panel")
+        : rightView === "workbench"
+          ? t("workbench.title")
         : rightView === "evernote-migration"
           ? t("workspace.loading.migration")
           : t("workspace.loading.editor");
@@ -289,12 +295,6 @@ export const WorkspaceRightPane = ({
           <m.div key={rightView} className="h-full min-h-0 min-w-0" {...paneEnterMotion}>
             {rightView === "settings" ? (
               <SettingsPane
-                sidebarSettings={{
-                  value: prefs.sidebar,
-                  onChange: prefs.updateSidebar,
-                  plugins: plugin.sidebarItems,
-                  showShared: queries.showSharedWithMeEntry,
-                }}
                 onOpenExecutionCenter={nav.handleOpenExecutionCenter}
                 onClose={nav.handleCloseSettings}
                 onOpenTemplates={nav.handleOpenTemplates}
@@ -375,16 +375,28 @@ export const WorkspaceRightPane = ({
                 currentDeviceId={plugin.scheduledTaskDeviceId}
                 onClose={nav.handleCloseExecutionCenter}
               />
-            ) : rightView === "plugin-panel" && plugin.activeWorkspacePluginPanel ? (
-              <PluginWorkspacePane
-                key={`${plugin.activeWorkspacePluginPanel.panel.pluginId}:${plugin.activeWorkspacePluginPanel.panel.id}`}
-                host={plugin.pluginHost}
-                panel={plugin.activeWorkspacePluginPanel.panel}
-                options={plugin.activeWorkspacePluginPanel.options}
-                onClose={() => {
-                  plugin.setActiveWorkspacePluginPanel(null);
-                  nav.handleCloseAssets();
+            ) : rightView === "workbench" ? (
+              <WorkbenchPane
+                pluginHost={plugin.pluginHost}
+                repository={repository}
+                preferences={activeWorkbench.preferences}
+                onUpdatePreferences={activeWorkbench.updatePreferences}
+                onResetPreferences={activeWorkbench.resetPreferences}
+                memos={queries.memos}
+                totalMemoCount={queries.totalMemoCount}
+                notebooks={queries.notebooks}
+                canCreateMemo={queries.canCreateMemo}
+                isCreatingMemo={mutations.createMemoMutation.isPending}
+                onCreateMemo={mutations.handleCreateMemo}
+                onOpenNote={(memoId, notebookId) => {
+                  if (notebookId) nav.handleOpenPluginNote(memoId, notebookId);
+                  else void nav.handleOpenLinkedMemo(memoId);
                 }}
+                onOpenAllNotes={() => nav.handleSelectAllMemos(false)}
+                onOpenTags={nav.handleOpenTags}
+                onOpenTemplates={nav.handleOpenTemplates}
+                onOpenPluginMarketplace={nav.handleOpenPluginManager}
+                onClose={nav.handleCloseWorkbench}
               />
             ) : rightView === "evernote-migration" ? (
               <EvernoteImportGuidePane

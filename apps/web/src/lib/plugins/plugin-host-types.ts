@@ -13,7 +13,6 @@ import type {
   PluginOpenNoteOptions,
   PluginPanelChrome,
   PluginPanelOpenOptions,
-  PluginPanelPresentation,
   PluginSchedule,
   PluginScheduleInput,
   PluginSidebarBadgeTone,
@@ -26,6 +25,7 @@ import type { PluginPackageStorage } from "@/lib/plugins/plugin-package-store";
 import type { CommunityRegistryStorage } from "@/lib/plugins/community-registry-store";
 import type { PluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import type { PluginWindowMaterialAdapter } from "./plugin-window-material-adapter";
+import type { RegisteredPluginWorkbenchWidget } from "./workbench-widgets";
 
 export interface InstalledExtension {
   manifestUrl: string;
@@ -58,7 +58,7 @@ export interface RegisteredPluginPanel {
   id: string;
   title: string;
   purpose?: "workflow" | "dashboard" | "preview" | "onboarding";
-  presentation: PluginPanelPresentation;
+  presentation: "dialog" | "fullscreen";
 }
 
 export interface RegisteredPluginEmbed {
@@ -73,7 +73,6 @@ export interface RegisteredPluginSidebarItem {
   icon: PluginSidebarIcon;
   badge: number | null;
   badgeTone: PluginSidebarBadgeTone;
-  active: boolean;
 }
 
 export interface RegisteredPluginEditorAction {
@@ -136,6 +135,7 @@ export interface PluginHostSnapshot {
   sidebarItems: RegisteredPluginSidebarItem[];
   editorActions: RegisteredPluginEditorAction[];
   inlineFieldActionKeys: string[];
+  workbenchWidgets: RegisteredPluginWorkbenchWidget[];
   activeThemeId: string | null;
   themeState: PluginThemeState;
 }

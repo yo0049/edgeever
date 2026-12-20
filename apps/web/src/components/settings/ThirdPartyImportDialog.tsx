@@ -471,10 +471,10 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
             </div>
           ) : null}
 
-          {(state.phase === "finished" || (state.phase === "ready" && hasIssues)) && hasIssues ? (
+          {(state.phase === "finished" || (state.phase === "ready" && (docx || (summary?.errors ?? 0) > 0))) && hasIssues ? (
             <details
               className={`rounded-xl border p-3 ${(summary?.errors ?? 0) > 0 ? "border-destructive/40 bg-destructive/5" : "border-amber-500/30 bg-amber-500/5"}`}
-              open={state.phase === "finished" || docx || (summary?.errors ?? 0) > 0 || !summary?.notes}
+              open
             >
               <summary className="cursor-pointer text-xs font-medium text-foreground hover:text-foreground">
                 {t("noteImport.issueCounts", { errors: summary?.errors ?? 0, warnings: summary?.warnings ?? 0 })}

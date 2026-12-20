@@ -743,7 +743,6 @@ const READ_ONLY_MCP_TOOLS = new Set([
 const NON_DESTRUCTIVE_MCP_TOOLS = new Set([
   "create_memo",
   "create_table_memo",
-  "open_table_row_memo",
   "create_diagram_memo",
   "create_infographic_memo",
   "create_poster_memo",
@@ -773,7 +772,6 @@ const NON_DESTRUCTIVE_MCP_TOOLS = new Set([
 ]);
 const IDEMPOTENT_MCP_TOOLS = new Set([
   "delete_notebook",
-  "open_table_row_memo",
   "restore_memos",
   "move_memos",
   "add_tags_to_memos",

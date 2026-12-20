@@ -32,6 +32,7 @@ import {
   WORKSPACE_SETTINGS_PATH,
   WORKSPACE_TAGS_PATH,
   WORKSPACE_TEMPLATES_PATH,
+  WORKSPACE_WORKBENCH_PATH,
 } from "./useWorkspaceRoute";
 import type { WorkspaceRightView } from "./useWorkspaceRouteSync";
 
@@ -540,6 +541,27 @@ export function useWorkspaceNavigation({
     setActivePane("editor");
   };
 
+  const handleOpenWorkbench = useCallback(() => {
+    if (!isDesktopViewport()) setSearch("");
+    navigateToolRoute(WORKSPACE_WORKBENCH_PATH);
+    setRightView("workbench");
+    setMobileBottomNavActive("home");
+    setActivePane("editor");
+  }, [navigateToolRoute, setActivePane, setMobileBottomNavActive, setRightView, setSearch]);
+
+  const handleCloseWorkbench = useCallback(() => {
+    markUserUrlNavigation();
+    setRightView("editor");
+    setMobileBottomNavActive("home");
+    if (!isDesktopViewport()) {
+      setActivePane("memos");
+    }
+  }, [markUserUrlNavigation, setActivePane, setMobileBottomNavActive, setRightView]);
+
+  useEffect(() => {
+    return pluginHost.setWorkbenchAdapter({ openWorkbench: handleOpenWorkbench });
+  }, [handleOpenWorkbench, pluginHost]);
+
   const handleCloseExecutionCenter = useCallback(() => {
     markUserUrlNavigation();
     setRightView("editor");
@@ -610,6 +632,8 @@ export function useWorkspaceNavigation({
     handleOpenSettings,
     handleOpenPluginManager,
     handleOpenExecutionCenter,
+    handleOpenWorkbench,
+    handleCloseWorkbench,
     handleCloseExecutionCenter,
     handleCloseAssets,
     handleCloseTemplates,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Linking,
@@ -22,7 +22,6 @@ import { formatMobileLoginError } from "../lib/login-error";
 import { formatMobileCopy, useMobileLocale } from "../lib/mobile-locale";
 import { classifyMfaLoginError, isCompleteTotpCode, isPlausibleRecoveryCode } from "../lib/mobile-totp";
 import { resolveMobileThemeStyles, useMobileTheme, type MobileResolvedTheme } from "../lib/mobile-theme";
-import { readMobileLastInstanceUrl } from "../lib/preferences";
 import { useSession } from "../lib/session";
 
 const GITHUB_REPOSITORY_URL = "https://github.com/tianma-if/edgeever";
@@ -34,7 +33,6 @@ export const LoginScreen = () => {
   const { t: twoFactor } = useTwoFactorCopy();
   const { completeMfaSignIn, signIn } = useSession();
   const [baseUrl, setBaseUrl] = useState("");
-  const baseUrlEditedRef = useRef(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,17 +41,6 @@ export const LoginScreen = () => {
   const [mfa, setMfa] = useState<{ challenge: MfaChallenge; baseUrl: string; username: string; method: "totp" | "recovery" } | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    void readMobileLastInstanceUrl().then((savedUrl) => {
-      if (!active || !savedUrl || baseUrlEditedRef.current) return;
-      setBaseUrl((current) => (current ? current : savedUrl));
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const canSubmit = baseUrl.trim() && username.trim() && password;
   const canSubmitMfa = mfa
@@ -218,10 +205,7 @@ export const LoginScreen = () => {
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="url"
-                    onChangeText={(value) => {
-                      baseUrlEditedRef.current = true;
-                      setBaseUrl(value);
-                    }}
+                    onChangeText={setBaseUrl}
                     placeholder={PUBLIC_DEMO_INSTANCE_URL}
                     placeholderTextColor="#94a3b8"
                     style={styles.input}

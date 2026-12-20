@@ -1,4 +1,3 @@
-import type { SidebarSettingsProps } from "@/components/settings/SidebarSettingsItem";
 import {
   AudioLines,
   BookOpenText,
@@ -75,7 +74,6 @@ interface SettingsPaneProps {
   onClose: () => void;
   onOpenTemplates: () => void;
   onOpenAiPrompts: () => void;
-  sidebarSettings: SidebarSettingsProps;
   imageCompressionEnabled: boolean;
   onImageCompressionChange: (enabled: boolean) => void;
   shortcutSettings: ShortcutSettings;
@@ -122,7 +120,6 @@ export const SettingsPane = ({
   onClose,
   onOpenTemplates,
   onOpenAiPrompts,
-  sidebarSettings,
   imageCompressionEnabled,
   onImageCompressionChange,
   shortcutSettings,
@@ -273,7 +270,6 @@ export const SettingsPane = ({
         return (
           <div className="grid gap-6">
             <PreferenceCard
-              sidebarSettings={sidebarSettings}
               section={key}
               startupNotebook={startupNotebook}
               demoMode={demoMode}

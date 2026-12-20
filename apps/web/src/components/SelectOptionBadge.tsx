@@ -1,4 +1,3 @@
-import { TableMatch } from "./TableMatch";
 import { X } from "lucide-react";
 import { resolveTableSelectOptionColor, type TableSelectColor } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -26,7 +25,7 @@ export function SelectOptionBadge({
       className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium leading-[1.35] ${tokens.badgeClassName} ${className}`}
     >
       <span className={`size-1.5 shrink-0 rounded-full ${tokens.dotClassName}`} aria-hidden="true" />
-      <span className="truncate"><TableMatch text={value} /></span>
+      <span className="truncate">{value}</span>
       {onRemove && (
         <Tooltip>
           <TooltipTrigger asChild>
